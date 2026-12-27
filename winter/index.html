@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <script src="poki-sdk.js"></script>
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"/>
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="description" content="">
+
+    <link rel="manifest" href="subwaysurfers.webmanifest">
+    <link rel="icon" href="assets/images/app-icon-16.png" type="image/png">
+    <link rel="apple-touch-icon-precomposed" sizes="114x114" href="assets/images/app-icon-114.png">
+    <link rel="apple-touch-icon-precomposed" sizes="72x72" href="assets/images/app-icon-72.png">
+    <link rel="apple-touch-icon-precomposed" sizes="57x57" href="assets/images/app-icon-57.png">
+    <link rel="apple-touch-icon-precomposed" href="assets/images/app-icon-57.png">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@700;800;900&display=swap">
+
+    <title>Subway Surfers Winter</title>
+    <style>
+        @font-face {
+            font-family: 'Titan One';
+            font-style: normal;
+            font-weight: 400;
+            font-display: swap;
+            src: url('assets/font/titan-one.woff2') format('woff2');
+        }
+        @font-face {
+            font-family: 'Lilita One';
+            font-style: normal;
+            font-weight: 400;
+            font-display: swap;
+            src: url('assets/font/lilita-one.woff2') format('woff2');
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            overscroll-behavior: none;
+            touch-action: none;
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-touch-callout: none;
+            background-color: #9cd9ff;
+            background-image: url('assets/preload/winter_splash.png?v=93');
+            background-repeat: no-repeat;
+            background-position: center center;
+            background-size: min(340px, 74vw) auto;
+            -webkit-tap-highlight-color: rgba(0, 0, 0, 0);
+        }
+        #message {
+            display: none !important;
+        }
+        body > canvas:not(#wm-overlay) {
+            position: fixed !important;
+            inset: 0 !important;
+            width: 100% !important;
+            height: 100% !important;
+            max-width: none !important;
+            max-height: none !important;
+            transform: none !important;
+            box-shadow: none !important;
+        }
+    </style>
+</head>
+<body>
+<script>
+    window.NOSW = true;
+    var _wmTouch = ("ontouchstart" in window) || (navigator.maxTouchPoints > 0) || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
+    var _wmLow = _wmTouch || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) || (navigator.deviceMemory && navigator.deviceMemory <= 4);
+    window.GAME_CONFIG = {
+        pokiSdkDebug: false,
+        leaderboard: 'mockup',
+        bundlesPath: './bundles',
+        loadMode: 'all',
+        smoothDelta: true,
+        maxRenderScale: _wmTouch ? 1.15 : (_wmLow ? 1.25 : 1.5),
+    };
+    window.open = function () {};
+</script>
+<div id="message"></div>
+<script src="js/loading.js?v=93"></script>
+<script src="js/winter-mod.js?v=93"></script>
+<script src="js/boot.js?v=93"></script>
+</body>
+</html>

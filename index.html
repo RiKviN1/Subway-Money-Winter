@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#ffa4cd" id="mm-meta-theme" />
+  <link rel="manifest" href="manifest.json" />
+  <title>Subway Surfers Mod</title>
+  <style>
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; height: 100dvh; overflow: hidden;
+      overscroll-behavior: none; touch-action: none;
+      -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+      background: #9cd9ff;
+      position: fixed; inset: 0;
+    }
+    .game-frame {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%; height: 100dvh; border: 0;
+      opacity: 0; pointer-events: none; z-index: 1; visibility: hidden;
+      transition: opacity 0.22s ease;
+    }
+    .game-frame.active {
+      opacity: 1; pointer-events: auto; z-index: 2; visibility: visible;
+    }
+    #mm-boot-splash {
+      position: fixed; inset: 0; z-index: 50;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+      box-sizing: border-box;
+      background-color: #9cd9ff;
+      transition: opacity 0.28s ease;
+      pointer-events: auto;
+    }
+    #mm-boot-splash.mm-classic-bg {
+      background-color: #ffa4cd;
+    }
+    #mm-boot-splash.mm-hidden {
+      opacity: 0; pointer-events: none; visibility: hidden;
+    }
+    #mm-boot-logo {
+      width: min(380px, 76vw);
+      height: min(380px, 76vw);
+      max-height: 58dvh;
+      max-width: 58dvh;
+      object-fit: contain;
+    }
+    #mm-boot-bar-wrap {
+      margin-top: 18px;
+      width: min(290px, 68vw);
+      height: 22px;
+      border-radius: 12px;
+      border: 3px solid rgba(255, 255, 255, 0.95);
+      background: rgba(16, 42, 84, 0.45);
+      box-shadow: 0 5px 16px rgba(0, 0, 0, 0.22), inset 0 2px 5px rgba(0, 0, 0, 0.35);
+      overflow: hidden;
+      position: relative;
+    }
+    #mm-boot-bar-fill {
+      position: absolute; left: 0; top: 0; bottom: 0; width: 8%;
+      border-radius: 9px;
+      background: linear-gradient(180deg, #ffe24a 0%, #ffb703 52%, #f27405 100%);
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.48);
+      transition: width 0.16s ease-out;
+    }
+    #mm-boot-bar-fill.mm-indet {
+      width: 34%;
+      animation: mmSplashLoad 1.35s ease-in-out infinite;
+    }
+    @keyframes mmSplashLoad {
+      0% { left: -34%; width: 36%; }
+      50% { left: 32%; width: 42%; }
+      100% { left: 102%; width: 34%; }
+    }
+  </style>
+</head>
+<body>
+  <div id="mm-boot-splash">
+    <img id="mm-boot-logo" src="assets/preload/splash_mip.png?v=93" alt="Subway Surfers" />
+    <div id="mm-boot-bar-wrap"><div id="mm-boot-bar-fill" class="mm-indet"></div></div>
+  </div>
+  <iframe id="frame-classic" class="game-frame" data-src="classic.html?v=93" allow="autoplay; fullscreen"></iframe>
+  <iframe id="frame-winter"  class="game-frame" data-src="winter/index.html?v=93" allow="autoplay; fullscreen"></iframe>
+  <script>
+    (function () {
+      var KEY = "mm_subway_theme_v44";
+      var fClassic = document.getElementById("frame-classic");
+      var fWinter  = document.getElementById("frame-winter");
+      var splash   = document.getElementById("mm-boot-splash");
+      var logo     = document.getElementById("mm-boot-logo");
+      var barFill  = document.getElementById("mm-boot-bar-fill");
+      var metaTheme = document.getElementById("mm-meta-theme");
+      var cur = "normal";
+      var loadedMap = { normal: false, ny: false };
+      var readyMap = { normal: false, ny: false };
+      var splashFallbackTimer = null;
+      var sharedState = { screen: "title", score: 0, balance: null, runId: 0, source: null };
+      try { if (localStorage.getItem(KEY) === "ny") cur = "ny"; } catch (e) {}
+
+      function ensureFrameLoaded(theme) {
+        var isNy = (theme === "ny");
+        if (isNy) {
+          if (!loadedMap.ny) {
+            loadedMap.ny = true;
+            fWinter.src = fWinter.getAttribute("data-src");
+          }
+        } else {
+          if (!loadedMap.normal) {
+            loadedMap.normal = true;
+            fClassic.src = fClassic.getAttribute("data-src");
+          }
+        }
+      }
+
+      function updateSplashVisual(theme) {
+        if (!splash || !logo) return;
+        var isNy = (theme === "ny");
+        var bg = isNy ? "#9cd9ff" : "#ffa4cd";
+        splash.classList.toggle("mm-classic-bg", !isNy);
+        document.documentElement.style.backgroundColor = bg;
+        document.body.style.backgroundColor = bg;
+        if (metaTheme) metaTheme.setAttribute("content", bg);
+        logo.src = isNy ? "winter/assets/preload/winter_splash.png?v=93" : "assets/preload/splash_mip.png?v=93";
+      }
+
+      function showSplashForLoading() {
+        if (!splash) return;
+        if (barFill) {
+          barFill.classList.add("mm-indet");
+          barFill.style.width = "34%";
+        }
+        splash.classList.remove("mm-hidden");
+        clearTimeout(splashFallbackTimer);
+        splashFallbackTimer = setTimeout(function () {
+          if (splash) splash.classList.add("mm-hidden");
+        }, 15000);
+      }
+
+      function hideSplashIfReady() {
+        if (!splash) return;
+        if (readyMap[cur]) {
+          clearTimeout(splashFallbackTimer);
+          if (barFill) { barFill.classList.remove("mm-indet"); barFill.style.width = "100%"; }
+          splash.classList.add("mm-hidden");
+        }
+      }
+
+      function safePost(frameEl, msg) {
+        if (!frameEl || !frameEl.src || !frameEl.contentWindow) return;
+        try { frameEl.contentWindow.postMessage(msg, "*"); } catch (e) {}
+      }
+
+      function pushSyncToFrame(frameEl) {
+        safePost(frameEl, { type: "mm_apply_sync", state: sharedState });
+      }
+
+      function applyTheme(theme) {
+        cur = (theme === "ny") ? "ny" : "normal";
+        try { localStorage.setItem(KEY, cur); } catch (e) {}
+        var isNy = (cur === "ny");
+        updateSplashVisual(cur);
+        ensureFrameLoaded(cur);
+        if (!readyMap[cur]) showSplashForLoading();
+        fClassic.classList.toggle("active", !isNy);
+        fWinter.classList.toggle("active", isNy);
+        if (loadedMap.normal) safePost(fClassic, { type: "mm_active", active: !isNy, syncState: sharedState });
+        if (loadedMap.ny) safePost(fWinter, { type: "mm_active", active: isNy, syncState: sharedState });
+        try { var activeFrame = isNy ? fWinter : fClassic; if (activeFrame && activeFrame.contentWindow) activeFrame.contentWindow.focus(); } catch (e) {}
+        hideSplashIfReady();
+      }
+
+      window.addEventListener("message", function (ev) {
+        if (!ev || !ev.data) return;
+        var d = ev.data;
+        if (d.type === "mm_switch_theme") {
+          applyTheme(d.theme);
+        } else if (d.type === "mm_broadcast_settings") {
+          if (loadedMap.normal) safePost(fClassic, { type: "mm_sync_settings" });
+          if (loadedMap.ny) safePost(fWinter, { type: "mm_sync_settings" });
+        } else if (d.type === "mm_winter_progress") {
+          if (cur === "ny" && barFill && typeof d.ratio === "number" && isFinite(d.ratio)) {
+            var pct = Math.max(4, Math.min(98, Math.round(d.ratio * 100)));
+            barFill.classList.remove("mm-indet");
+            barFill.style.width = pct + "%";
+          }
+        } else if (d.type === "mm_sync_event") {
+          var src = d.source || ((loadedMap.ny && ev.source === fWinter.contentWindow) ? "ny" : "normal");
+          sharedState = {
+            screen: d.event || "title",
+            score: Math.max(0, Math.round(Number(d.score) || 0)),
+            balance: (typeof d.balance === "number" && isFinite(d.balance)) ? Math.round(d.balance) : sharedState.balance,
+            runId: sharedState.runId + 1,
+            source: src
+          };
+          var other = (src === "ny") ? fClassic : fWinter;
+          if ((src === "ny" && loadedMap.normal) || (src !== "ny" && loadedMap.ny)) {
+            pushSyncToFrame(other);
+          }
+        } else if (d.type === "mm_winter_ready") {
+          readyMap.ny = true;
+          safePost(fWinter, { type: "mm_active", active: (cur === "ny"), syncState: sharedState });
+          hideSplashIfReady();
+        } else if (d.type === "mm_classic_ready") {
+          readyMap.normal = true;
+          safePost(fClassic, { type: "mm_active", active: (cur !== "ny"), syncState: sharedState });
+          hideSplashIfReady();
+        }
+      });
+
+      fClassic.addEventListener("load", function () {
+        if (!loadedMap.normal) return;
+        setTimeout(function () { readyMap.normal = true; hideSplashIfReady(); }, 650);
+      });
+
+      var vpTimer = null;
+      function syncRootViewport() {
+        var vv = window.visualViewport;
+        var w = vv ? Math.round(vv.width) : window.innerWidth;
+        var h = vv ? Math.round(vv.height) : window.innerHeight;
+        var ox = vv ? Math.round(vv.offsetLeft) : 0;
+        var oy = vv ? Math.round(vv.offsetTop) : 0;
+        if (w > 50 && h > 50) {
+          fClassic.style.left = ox + "px"; fClassic.style.top = oy + "px";
+          fClassic.style.width = w + "px"; fClassic.style.height = h + "px";
+          fWinter.style.left = ox + "px"; fWinter.style.top = oy + "px";
+          fWinter.style.width = w + "px"; fWinter.style.height = h + "px";
+        }
+      }
+      function scheduleViewportSync() {
+        syncRootViewport();
+        clearTimeout(vpTimer);
+        vpTimer = setTimeout(syncRootViewport, 140);
+      }
+      window.addEventListener("resize", scheduleViewportSync);
+      window.addEventListener("orientationchange", function () { setTimeout(scheduleViewportSync, 120); });
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener("resize", scheduleViewportSync);
+        window.visualViewport.addEventListener("scroll", syncRootViewport);
+      }
+      syncRootViewport();
+      applyTheme(cur);
+    })();
+  </script>
+</body>
+</html>
