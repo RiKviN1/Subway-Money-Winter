@@ -1169,6 +1169,7 @@ window.addEventListener("keydown", unlockMobileAudio, true);
       var cy = t.clientY;
       var distFromStart = Math.hypot(cx - startX, cy - startY);
       if (distFromStart > movedMax) movedMax = distFromStart;
+      if (movedMax >= 16) lastTapTs = 0;
 
       var dx = cx - anchorX;
       var dy = cy - anchorY;
@@ -1187,6 +1188,7 @@ window.addEventListener("keydown", unlockMobileAudio, true);
 
       fireDirection(dir);
       swiped = true;
+      lastTapTs = 0;
       lastSwipeDir = dir;
       lastSwipeTs = now;
       anchorX = cx;
@@ -1217,6 +1219,8 @@ window.addEventListener("keydown", unlockMobileAudio, true);
           lastTapX = t.clientX;
           lastTapY = t.clientY;
         }
+      } else {
+        lastTapTs = 0;
       }
     }
 
@@ -1497,7 +1501,7 @@ window.addEventListener("keydown", unlockMobileAudio, true);
 
   function ensureThemeSwitcherUI() {
     if (document.getElementById("mm-theme-switch")) return;
-    var nyIcon = "WinterIcon.png?v=93";
+    var nyIcon = "WinterIcon.png?v=94";
     var wrap = document.createElement("div");
     wrap.id = "mm-theme-switch";
     wrap.innerHTML =
@@ -1519,7 +1523,7 @@ window.addEventListener("keydown", unlockMobileAudio, true);
       if (window.parent && window.parent !== window) {
         try { window.parent.postMessage({ type: "mm_switch_theme", theme: "ny" }, "*"); return; } catch (err) {}
       }
-      location.href = "./winter/index.html?v=93";
+      location.href = "./winter/index.html?v=94";
     });
     function emitClassicSync(event, extra) {
       if (state._mmSuppressSync) return;
@@ -1847,17 +1851,7 @@ window.addEventListener("keydown", unlockMobileAudio, true);
     var lastTap = null, downInfo = null;
     function isUiTarget(target) { var el = target && target.nodeType === 3 ? target.parentElement : target; return !!(el && typeof el.closest === "function" && el.closest("#mm-top-bar,#mm-theme-switch,#mm-settings-modal,#mm-cashout-modal,#mm-pause-modal,button,input,select,textarea,a")); }
     function canDetect() { var g = state.game, pn = state.engine && state.engine.pn; return !!(g && state.isRunning && !state.isPaused && !state.settingsOpen && !state.cashoutOpen && !isNativeCountdownActive() && (!pn || g.state === pn.RUNNING) && state.elapsed >= 0.25); }
-    window.addEventListener("touchstart", function (e) {
-      if (!canDetect() || isUiTarget(e.target) || !e.touches || e.touches.length !== 1) { downInfo = null; lastTap = null; return; }
-      var t = e.touches[0], now = performance.now();
-      if (lastTap && !lastTap.moved) { var dt = now - lastTap.t, dist = Math.hypot(t.clientX - lastTap.x, t.clientY - lastTap.y); if (dt >= 40 && dt <= 460 && dist <= 130) { lastTap = null; downInfo = null; triggerHoverboardNow(); return; } }
-      lastTap = { x: t.clientX, y: t.clientY, t: now, moved: false }; downInfo = { id: t.identifier, x: t.clientX, y: t.clientY };
-    }, { capture: true, passive: true });
-    window.addEventListener("touchmove", function (e) {
-      if (!downInfo || !lastTap) return;
-      for (var i = 0; i < e.changedTouches.length; i++) { var t = e.changedTouches[i]; if (t.identifier === downInfo.id && Math.hypot(t.clientX - downInfo.x, t.clientY - downInfo.y) > 26) { lastTap.moved = true; lastTap = null; break; } }
-    }, { capture: true, passive: true });
-    window.addEventListener("dblclick", function (e) { if (!canDetect() || isUiTarget(e.target)) return; triggerHoverboardNow(); }, true);
+    window.addEventListener("dblclick", function (e) { if (IS_TOUCH || !canDetect() || isUiTarget(e.target)) return; triggerHoverboardNow(); }, true);
     window.addEventListener("keydown", function (e) { if (e.code === "Space" && !e.repeat && canDetect()) { e.preventDefault(); triggerHoverboardNow(); } }, true);
   }
 
@@ -2024,7 +2018,14 @@ window.addEventListener("keydown", unlockMobileAudio, true);
           state.game.timeScale = 1;
           if (state.game.stats && typeof state.game.stats.reset === "function") state.game.stats.reset();
           if (state.game.intro) state.game.intro.playing = false;
-          if (state.game.camera) { state.game.camera._controlled = false; state.game.camera._animating = false; }
+          if (state.game.camera) {
+            state.game.camera._controlled = false;
+            state.game.camera._animating = false;
+            state.game.camera.running = false;
+            state.game.camera.tunnel = false;
+            if (state.game.camera.rig && typeof state.game.camera.rig.reset === "function") state.game.camera.rig.reset();
+            if (typeof state.game.camera.updateIdle === "function") state.game.camera.updateIdle(0);
+          }
         }
       } catch (e) {}
       app.nav._goToTitle();

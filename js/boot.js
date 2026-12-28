@@ -63,7 +63,7 @@ try {
 var t = document.createElement("script");
 t.async = !1;
 n && (t.onload = n);
-t.src = e + (e.indexOf("?") === -1 ? "?v=93" : "&v=93");
+t.src = e + (e.indexOf("?") === -1 ? "?v=94" : "&v=94");
 document.head.appendChild(t);
 } catch (e) {}
 }
@@ -77,7 +77,7 @@ a.className = "fontcache", a.style = 'font-family: "' + n + '";', a.textContent 
 
 function initApp(e) {
 var n, t, a;
-n = e.meta, t = pathJoin(n.path, n.splash), (a = document.querySelector("#og-game-holder")).style.backgroundColor = n.color, a.style.backgroundImage = 'url("' + t + '?v=93")', loadFont("assets/font/lilita-one.css", "Lilita One"), loadFont("assets/font/titan-one.css", "Titan One"), window.sharedAppData.config.leaderboards && loadScript("js/leaderboard.js"), window.sharedAppData.config.vconsole && loadScript("https://cdnjs.cloudflare.com/ajax/libs/vConsole/3.3.0/vconsole.min.js"), loadScript("js/inflate.min.js", function() { loadScript("js/vendor.js", function() { loadScript("js/main.js"); }); })
+n = e.meta, t = pathJoin(n.path, n.splash), (a = document.querySelector("#og-game-holder")).style.backgroundColor = n.color, a.style.backgroundImage = 'url("' + t + '?v=94")', loadFont("assets/font/lilita-one.css", "Lilita One"), loadFont("assets/font/titan-one.css", "Titan One"), window.sharedAppData.config.leaderboards && loadScript("js/leaderboard.js"), window.sharedAppData.config.vconsole && loadScript("https://cdnjs.cloudflare.com/ajax/libs/vConsole/3.3.0/vconsole.min.js"), loadScript("js/inflate.min.js", function() { loadScript("js/vendor.js", function() { loadScript("js/main.js"); }); })
 }
 console.log = function() {
 return null

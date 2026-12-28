@@ -2039,6 +2039,47 @@ var LEGACY_KEYS = ["mm_subway_settings_v1", "mm_subway_settings", "mm_settings_v
       try { window.parent.postMessage(payload, "*"); } catch (err) {}
     }
   }
+  function cancelWinterIntro(game) {
+    if (!game || !game.intro) return;
+    try {
+      game.intro.playing = false;
+      game.intro.time = 0;
+      if (game.intro.step1) game.intro.step1.playing = false;
+      if (game.intro.step2) game.intro.step2.playing = false;
+      if (game.intro.step3) game.intro.step3.playing = false;
+    } catch (e) {}
+  }
+  function forceIdleCameraPose(game) {
+    if (!game || !game.camera) return;
+    var camSys = game.camera;
+    try {
+      if (!camSys.rig && typeof camSys.setup === "function") camSys.setup();
+      camSys.running = false;
+      camSys._controlled = false;
+      camSys._animating = false;
+      camSys.suspend = false;
+      camSys.tunnel = false;
+      camSys._shakePower = 0;
+      var rig = camSys.rig;
+      if (rig) {
+        if (typeof rig.resetLevel === "function") rig.resetLevel("_tunnel");
+        rig.x = 0; rig.y = 0; rig.z = 0;
+        rig.rx = 0; rig.ry = 0; rig.rz = 0;
+        rig.idleX = -21.94232;
+        rig.idleY = -13.06444;
+        rig.idleZ = 11.95625;
+        rig.idleRotX = 16.37991 * (Math.PI / 180);
+        rig.idleRotY = 59.09998 * (Math.PI / 180);
+        rig.mainX = 0;
+        rig.mainY = 33.8;
+        rig.mainZ = 33;
+        rig.mainRotX = -0.375;
+        rig.mainRotY = 0;
+        rig.fov = 71.99513;
+      }
+      if (typeof camSys.updateIdle === "function") camSys.updateIdle(0);
+    } catch (e) {}
+  }
   function pinHeroAtIdleSpot(game) {
     if (!game || !game.hero) return;
     var h = game.hero;
@@ -2046,23 +2087,61 @@ var LEGACY_KEYS = ["mm_subway_settings_v1", "mm_subway_settings", "mm_settings_v
       if (h.lane) { h.lane.reset(); h.lane.turnOff(); }
       if (h.jump && typeof h.jump.turnOff === "function") h.jump.turnOff();
       if (h.roll && typeof h.roll.turnOff === "function") h.roll.turnOff();
+      if (h.jetpack && typeof h.jetpack.turnOff === "function" && h.jetpack.isOn && h.jetpack.isOn()) h.jetpack.turnOff(false);
+      if (h.pogo && typeof h.pogo.turnOff === "function" && h.pogo.isOn && h.pogo.isOn()) h.pogo.turnOff();
+      if (h.sneakers && typeof h.sneakers.turnOff === "function" && h.sneakers.isOn && h.sneakers.isOn()) h.sneakers.turnOff(false);
+      if (h.hoverboard && typeof h.hoverboard.turnOff === "function") h.hoverboard.turnOff();
       if (h.body) {
         if (h.body.velocity && typeof h.body.velocity.reset === "function") h.body.velocity.reset();
         h.body.x = 1.2;
         h.body.z = 0;
         h.body.bottom = 0;
         h.body.lane = 0;
+        h.body.ghost = false;
       }
       h.x = 1.2;
       h.z = 0;
       h.ry = 0;
       if (h.body && typeof h.body.y === "number") h.y = h.body.y;
       if (typeof h.resetModel === "function") h.resetModel();
+      if (h.state && h.state.params) {
+        h.state.params.playing = false;
+        h.state.params.dead = false;
+        h.state.params.special = false;
+        h.state.params.hoverboard = false;
+      }
+      if (h.state && typeof h.state.set === "function" && (!h.state.current || h.state.current !== "idle")) {
+        h.state.set("idle");
+      }
     } catch (e) {}
+  }
+  function enforceMenuTrainView(game) {
+    if (!game || state.isRunning || state.gameoverOpen || state.cashoutOpen) return;
+    if (game.intro && game.intro.playing) return;
+    forceIdleCameraPose(game);
+    pinHeroAtIdleSpot(game);
   }
   function goToMenuInstant(fromSync) {
     stopCameraShake(); closeAllModals(); state.isRunning = false; state.syncedPose = null; removePortal3D();
-    try { if (state.game) { state.game.timeScale = 1; state.game.reseted = false; } } catch (e) {}
+    var g = state.game;
+    try {
+      if (g) {
+        g.timeScale = 1;
+        g.reseted = false;
+        cancelWinterIntro(g);
+        if (g.camera) {
+          g.camera._controlled = false;
+          g.camera._animating = false;
+          g.camera.suspend = false;
+          g.camera.running = false;
+          g.camera.tunnel = false;
+          g.camera._shakePower = 0;
+          if (g.camera.rig && typeof g.camera.rig.reset === "function") g.camera.rig.reset();
+        }
+        // Гарантируем, что game.idle() не пропустит сброс уровня/камеры, если state уже был 0 (IDLE)
+        if (g.state === 0) g.state = -1;
+      }
+    } catch (e) {}
     if (!fromSync) emitWinterSync("title", { score: 0, balance: Math.round(state.settings.startBalance) });
     var app = state.app;
     try {
@@ -2070,13 +2149,15 @@ var LEGACY_KEYS = ["mm_subway_settings_v1", "mm_subway_settings", "mm_settings_v
       if (app && app.gameover && app.gameover.close) app.gameover.close();
       if (app && app.nav && typeof app.nav.toTitleScreen === "function") {
         app.nav.toTitleScreen();
-        pinHeroAtIdleSpot(state.game);
-        setTimeout(function () { pinHeroAtIdleSpot(state.game); }, 60);
-        return;
+      } else if (g && typeof g.idle === "function") {
+        g.idle();
       }
-      if (state.game && typeof state.game.idle === "function") {
-        state.game.idle();
-        pinHeroAtIdleSpot(state.game);
+      if (g) {
+        cancelWinterIntro(g);
+        enforceMenuTrainView(g);
+        setTimeout(function () { enforceMenuTrainView(state.game); }, 45);
+        setTimeout(function () { enforceMenuTrainView(state.game); }, 140);
+        setTimeout(function () { enforceMenuTrainView(state.game); }, 300);
       }
     } catch (e) {}
   }
@@ -2662,9 +2743,44 @@ var LEGACY_KEYS = ["mm_subway_settings_v1", "mm_subway_settings", "mm_settings_v
       setTimeout(seedWinterOpeningCorridor, 220);
       emitWinterSync("running", { score: 0, balance: Math.round(state.balance) });
     }
+    if (game.controller && !game.controller._wmTouchPatched) {
+      game.controller._wmTouchPatched = true;
+      game.controller.doubleTapUpdate = function () {};
+    }
+    if (typeof game.idle === "function") {
+      var origIdle = game.idle.bind(game);
+      game.idle = function () {
+        cancelWinterIntro(game);
+        if (game.camera) {
+          game.camera._controlled = false;
+          game.camera._animating = false;
+          game.camera.suspend = false;
+          game.camera.running = false;
+          game.camera.tunnel = false;
+        }
+        var resIdle = origIdle.apply(this, arguments);
+        if (!state.isRunning && !(game.intro && game.intro.playing)) {
+          forceIdleCameraPose(game);
+          pinHeroAtIdleSpot(game);
+        }
+        return resIdle;
+      };
+    }
     if (typeof game.runWithIntro === "function") {
       var origRWI = game.runWithIntro.bind(game);
-      game.runWithIntro = function () { try { if (game.tutorial) game.tutorial.enabled = false; } catch (e) {} return origRWI.apply(this, arguments); };
+      game.runWithIntro = function () {
+        try {
+          if (game.tutorial) game.tutorial.enabled = false;
+          cancelWinterIntro(game);
+          if (game.camera) {
+            game.camera._controlled = false;
+            game.camera._animating = false;
+            game.camera.running = false;
+          }
+          forceIdleCameraPose(game);
+        } catch (e) {}
+        return origRWI.apply(this, arguments);
+      };
     }
     if (typeof game.runFromIntro === "function") {
       var origRFI = game.runFromIntro.bind(game);
@@ -2827,17 +2943,9 @@ var LEGACY_KEYS = ["mm_subway_settings_v1", "mm_subway_settings", "mm_settings_v
       } catch (e) {}
     }
 
-    var camSys = game && game.camera;
-    var rig = camSys && camSys.rig;
-    if (rig && isWide && !camSys._controlled) {
-      rig.fov = 71.99513;
-      rig.idleX = -21.94232;
-      rig.idleY = -13.06444;
-      rig.idleZ = 11.95625;
-      rig.idleRotX = 16.37991 * (Math.PI / 180);
-      rig.idleRotY = 59.09998 * (Math.PI / 180);
-    }
-    if (game && !state.isRunning && !(camSys && camSys._controlled)) {
+    var introPlaying = !!(game && game.intro && game.intro.playing);
+    if (game && !state.isRunning && !introPlaying) {
+      forceIdleCameraPose(game);
       pinHeroAtIdleSpot(game);
     }
   }
@@ -3389,7 +3497,7 @@ var LEGACY_KEYS = ["mm_subway_settings_v1", "mm_subway_settings", "mm_settings_v
     dom.settingsModal = document.getElementById("mm-settings-modal");
     dom.cashoutModal = document.getElementById("mm-cashout-modal");
     dom.pauseModal = document.getElementById("mm-pause-modal");
-    var nyIcon = "../WinterIcon.png?v=93";
+    var nyIcon = "../WinterIcon.png?v=94";
     var sw = document.createElement("div");
     sw.id = "mm-theme-switch";
     sw.innerHTML =
@@ -3406,7 +3514,7 @@ var LEGACY_KEYS = ["mm_subway_settings_v1", "mm_subway_settings", "mm_settings_v
       if (window.parent && window.parent !== window) {
         try { window.parent.postMessage({ type: "mm_switch_theme", theme: "normal" }, "*"); return; } catch (err) {}
       }
-      location.href = "../classic.html?v=93";
+      location.href = "../classic.html?v=94";
     });
     dom.gameoverModal = null;
     overlayCnv = document.createElement("canvas");
@@ -3496,7 +3604,6 @@ var LEGACY_KEYS = ["mm_subway_settings_v1", "mm_subway_settings", "mm_settings_v
     if (dom.pauseModal) dom.pauseModal.classList.remove("mm-open");
   }
     function bindInputs() {
-    var lastTap = null;
     function isUI(t) {
       var el = t && t.nodeType === 3 ? t.parentElement : t;
       return !!(el && el.closest && el.closest("#mm-top-bar,#mm-exit-btn,#mm-theme-switch,#mm-settings-modal,#mm-cashout-modal,#mm-pause-modal,button,input,select,textarea"));
@@ -3541,16 +3648,157 @@ var LEGACY_KEYS = ["mm_subway_settings_v1", "mm_subway_settings", "mm_settings_v
       }
     }, true);
     window.addEventListener("dblclick", function (e) {
-      if (!isUI(e.target) && state.isRunning) triggerHoverboard();
-    }, true);
-    window.addEventListener("touchstart", function (e) {
-      if (!state.isRunning || isUI(e.target) || !e.touches || e.touches.length !== 1) return;
-      var t = e.touches[0], now = performance.now();
-      if (lastTap && (now - lastTap.t) <= 420 && Math.hypot(t.clientX - lastTap.x, t.clientY - lastTap.y) <= 115) {
-        lastTap = null; triggerHoverboard(); return;
+      if (!IS_TOUCH && !isUI(e.target) && state.isRunning && !state.isPaused && !state.settingsOpen && !state.cashoutOpen && !state.gameoverOpen) {
+        triggerHoverboard();
       }
-      lastTap = { x: t.clientX, y: t.clientY, t: now };
-    }, { capture: true, passive: true });
+    }, true);
+
+    // Точная механика свайпов и двойного тапа из обычной версии (js/money-mod.js):
+    // свайпы никогда не вызывают ховерборд, ховерборд — только прямой чистый двойной тап без движения!
+    var activeId = null;
+    var startX = 0, startY = 0;
+    var anchorX = 0, anchorY = 0;
+    var startTs = 0;
+    var movedMax = 0;
+    var swiped = false;
+    var lastSwipeDir = null;
+    var lastSwipeTs = 0;
+    var lastTapTs = 0;
+    var lastTapX = 0, lastTapY = 0;
+
+    function fireDirection(dir) {
+      var g = state.game;
+      var ctrl = g && g.controller;
+      if (!ctrl) return;
+      try {
+        if (dir === "left") {
+          if (ctrl.onSwipeHorizontal && typeof ctrl.onSwipeHorizontal.dispatch === "function") ctrl.onSwipeHorizontal.dispatch(-1);
+          else ctrl.horizontal = -1;
+        } else if (dir === "right") {
+          if (ctrl.onSwipeHorizontal && typeof ctrl.onSwipeHorizontal.dispatch === "function") ctrl.onSwipeHorizontal.dispatch(1);
+          else ctrl.horizontal = 1;
+        } else if (dir === "up") {
+          if (ctrl.onSwipeVertical && typeof ctrl.onSwipeVertical.dispatch === "function") ctrl.onSwipeVertical.dispatch(1);
+          else ctrl.vertical = 1;
+        } else if (dir === "down") {
+          if (ctrl.onSwipeVertical && typeof ctrl.onSwipeVertical.dispatch === "function") ctrl.onSwipeVertical.dispatch(-1);
+          else ctrl.vertical = -1;
+        }
+      } catch (err) {}
+    }
+
+    function findTouch(list, id) {
+      if (!list) return null;
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].identifier === id) return list[i];
+      }
+      return null;
+    }
+
+    function isActiveTouchRun() {
+      return !!(state.isRunning && !state.isPaused && !state.settingsOpen && !state.cashoutOpen && !state.gameoverOpen);
+    }
+
+    window.addEventListener("touchstart", function (e) {
+      if (isUI(e.target)) return;
+      if (!isActiveTouchRun()) {
+        activeId = null;
+        lastTapTs = 0;
+        return;
+      }
+      var t = e.changedTouches && e.changedTouches[0];
+      if (!t) return;
+
+      // Во время активного бега перехватываем тач полностью -> мгновенные свайпы без дублирования и ложного ховерборда!
+      if (e.cancelable) e.preventDefault();
+      e.stopImmediatePropagation();
+
+      activeId = t.identifier;
+      startX = anchorX = t.clientX;
+      startY = anchorY = t.clientY;
+      startTs = performance.now();
+      movedMax = 0;
+      swiped = false;
+      lastSwipeDir = null;
+    }, { capture: true, passive: false });
+
+    window.addEventListener("touchmove", function (e) {
+      if (isUI(e.target)) return;
+      if (state.settingsOpen) return;
+
+      // Блокируем системный скролл / pull-to-refresh на игровой области
+      if (e.cancelable) e.preventDefault();
+
+      if (activeId === null || !isActiveTouchRun()) return;
+      var t = findTouch(e.changedTouches, activeId) || findTouch(e.touches, activeId);
+      if (!t) return;
+
+      e.stopImmediatePropagation();
+
+      var cx = t.clientX;
+      var cy = t.clientY;
+      var distFromStart = Math.hypot(cx - startX, cy - startY);
+      if (distFromStart > movedMax) movedMax = distFromStart;
+      if (movedMax >= 16) lastTapTs = 0;
+
+      var dx = cx - anchorX;
+      var dy = cy - anchorY;
+      var adx = Math.abs(dx);
+      var ady = Math.abs(dy);
+      var threshold = swiped ? 36 : 22;
+
+      if (adx < threshold && ady < threshold) return;
+
+      var dir = adx >= ady ? (dx < 0 ? "left" : "right") : (dy < 0 ? "up" : "down");
+      var now = performance.now();
+
+      // Повтор того же направления одним пальцем ограничиваем 220мс, смену направления (вверх->вниз и т.д.) — сразу!
+      var minGap = dir === lastSwipeDir ? 220 : 35;
+      if (swiped && now - lastSwipeTs < minGap) return;
+
+      fireDirection(dir);
+      swiped = true;
+      lastTapTs = 0;
+      lastSwipeDir = dir;
+      lastSwipeTs = now;
+      anchorX = cx;
+      anchorY = cy;
+    }, { capture: true, passive: false });
+
+    function onTouchFinish(e) {
+      if (activeId === null) return;
+      var t = findTouch(e.changedTouches, activeId);
+      if (!t) return;
+
+      activeId = null;
+      if (isUI(e.target) || !isActiveTouchRun()) {
+        lastTapTs = 0;
+        return;
+      }
+
+      if (e.cancelable) e.preventDefault();
+      e.stopImmediatePropagation();
+
+      var now = performance.now();
+      var dur = now - startTs;
+      // Чистый короткий тап без сдвига -> проверяем двойной тап для ховерборда
+      if (!swiped && movedMax < 16 && dur < 280) {
+        var tapDist = Math.hypot(t.clientX - lastTapX, t.clientY - lastTapY);
+        if (now - lastTapTs < 330 && tapDist < 80) {
+          lastTapTs = 0;
+          triggerHoverboard();
+        } else {
+          lastTapTs = now;
+          lastTapX = t.clientX;
+          lastTapY = t.clientY;
+        }
+      } else {
+        lastTapTs = 0;
+      }
+    }
+
+    window.addEventListener("touchend", onTouchFinish, { capture: true, passive: false });
+    window.addEventListener("touchcancel", onTouchFinish, { capture: true, passive: false });
   }
 
   function getNodeText(node) {
